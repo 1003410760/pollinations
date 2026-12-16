@@ -29,6 +29,9 @@ async function generateImage(params, context) {
         size: params.size,
         resolution: params.resolution,
         quality: params.quality,
+        output_format: params.output_format,
+        frame_count: params.frame_count,
+        frame_duration_ms: params.frame_duration_ms,
         response_format: "url",
         user: params.user,
         image: params.image,
@@ -167,6 +170,27 @@ const imageParamsSchema = {
         .enum(["standard", "hd", "low", "medium", "high", "auto"])
         .optional()
         .describe("Image quality"),
+    // Match CreateImageRequestSchema / Gen POST body.
+    output_format: z
+        .enum(["png", "webp", "gif"])
+        .optional()
+        .describe(
+            "Image output format. GIF needs frame_count and frame_duration_ms on Flare/Sunburst; WebP is Flare-only",
+        ),
+    frame_count: z
+        .number()
+        .int()
+        .min(2)
+        .max(16)
+        .optional()
+        .describe("GIF frame count (2–16) when output_format is gif"),
+    frame_duration_ms: z
+        .number()
+        .int()
+        .min(20)
+        .max(2000)
+        .optional()
+        .describe("GIF frame duration in ms (20–2000) when output_format is gif"),
     user: z.string().optional().describe("End-user identifier"),
     image: z
         .union([z.string(), z.array(z.string())])

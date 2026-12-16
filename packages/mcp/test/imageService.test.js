@@ -22,6 +22,72 @@ test("generateImage still accepts standard and hd", () => {
     }
 });
 
+test("generateImage accepts Gen output_format and GIF frame fields", () => {
+    const imageSchema = z.object(shape);
+    const omitted = imageSchema.safeParse({ prompt: "a bee" });
+    assert.equal(omitted.success, true);
+    assert.equal(omitted.data.output_format, undefined);
+
+    for (const output_format of ["png", "webp", "gif"]) {
+        const parsed = imageSchema.safeParse({ prompt: "a bee", output_format });
+        assert.equal(parsed.success, true, `expected ${output_format}`);
+        assert.equal(parsed.data.output_format, output_format);
+    }
+
+    const gif = imageSchema.parse({
+        prompt: "a bee",
+        output_format: "gif",
+        frame_count: 8,
+        frame_duration_ms: 100,
+    });
+    assert.equal(gif.frame_count, 8);
+    assert.equal(gif.frame_duration_ms, 100);
+
+    assert.equal(
+        imageSchema.safeParse({ prompt: "a bee", output_format: "jpeg" })
+            .success,
+        false,
+    );
+    assert.equal(
+        imageSchema.safeParse({ prompt: "a bee", frame_count: 1 }).success,
+        false,
+    );
+    assert.equal(
+        imageSchema.safeParse({ prompt: "a bee", frame_duration_ms: 10 })
+            .success,
+        false,
+    );
+});
+
+test("generateImage forwards output_format and GIF frame fields", async (t) => {
+    const originalFetch = globalThis.fetch;
+    t.after(() => {
+        globalThis.fetch = originalFetch;
+    });
+    let requestBody;
+    globalThis.fetch = async (_input, init = {}) => {
+        requestBody = JSON.parse(init.body);
+        return Response.json({ id: "job_1" }, { status: 202 });
+    };
+    const [, , schema, run] = imageTools.find(
+        ([name]) => name === "generateImage",
+    );
+    const context = { http: { authInfo: { token: "sk_test" } } };
+    await run(
+        z.object(schema).parse({
+            prompt: "a bee",
+            output_format: "gif",
+            frame_count: 6,
+            frame_duration_ms: 80,
+            async: true,
+        }),
+        context,
+    );
+    assert.equal(requestBody.output_format, "gif");
+    assert.equal(requestBody.frame_count, 6);
+    assert.equal(requestBody.frame_duration_ms, 80);
+});
+
 test("generateVideo accepts omitted duration and Gen's integer 1–120 bounds", () => {
     const omitted = videoSchema.safeParse({ prompt: "a bee" });
     assert.equal(omitted.success, true);
